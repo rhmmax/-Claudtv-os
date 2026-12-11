@@ -1,0 +1,52 @@
+name: Build Claude TV APK
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'VisioOS.zip'
+      - '.github/workflows/build-apk.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Check project archive
+        run: |
+          test -f VisioOS.zip || { echo "VisioOS.zip is missing from the repository root"; exit 1; }
+          unzip -t VisioOS.zip
+
+      - name: Extract project
+        run: unzip -q VisioOS.zip -d source
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Build APKs
+        working-directory: source/VisioOS
+        run: gradle :app:assembleDebug :app:assembleRelease --no-daemon --stacktrace
+
+      - name: Upload APK files
+        uses: actions/upload-artifact@v4
+        with:
+          name: Claude-TV-APKs
+          path: source/VisioOS/app/build/outputs/apk/**/*.apk
+          if-no-files-found: error
+          retention-days: 14
